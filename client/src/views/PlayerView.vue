@@ -62,7 +62,7 @@
             :class="isRestPhase ? 'md-badge-tertiary' : getCategoryBadgeClass(currentStep?.exercise?.category)" 
             style="margin-bottom: 0.5rem;"
           >
-            {{ isRestPhase ? 'Recupero / Riposo' : getCategoryName(currentStep?.exercise?.category || 'Cardio') }}
+            {{ isRestPhase ? 'Recupero / Riposo' : getCategoryName(currentStep?.exercise?.category || 'Full Body') }}
           </span>
           <h2 class="player-exercise-name">
             {{ isRestPhase ? 'Pausa di Recupero' : getStepDisplayName(currentStep) }}
@@ -332,8 +332,8 @@ function buildQueue(planData, exercisesList) {
         const exId = item.exercise_id || item.exerciseId;
         const ex = exercisesList.find(e => e.id === exId) || {
           id: exId,
-          name: item.name || 'Esercizio',
-          category: item.category || 'Cardio'
+          name: 'Esercizio',
+          category: 'Full Body'
         };
 
         const target = item.target !== undefined ? item.target : (item.target_value !== undefined ? item.target_value : (item.type === 'reps' ? 15 : 40));

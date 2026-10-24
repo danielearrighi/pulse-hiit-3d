@@ -128,8 +128,6 @@ function validateAndSanitizeGroups(groups) {
         id: item.id || `item-${Date.now()}-${j}`,
         exercise_id: exerciseId,
         exerciseId: exerciseId,
-        name: item.name,
-        category: item.category,
         type,
         target_value: targetValue,
         target: targetValue,

@@ -200,8 +200,8 @@
 
                 <!-- Exercise Badges (Category & Equipment) -->
                 <div class="builder-exercise-row__meta">
-                  <span class="md-badge" :class="getCategoryBadgeClass(item.category)">
-                    {{ getCategoryName(item.category) }}
+                  <span class="md-badge" :class="getCategoryBadgeClass(getItemCategory(item))">
+                    {{ getCategoryName(getItemCategory(item)) }}
                   </span>
                   <span 
                     v-for="(eq, eqIdx) in getItemEquipment(item)" 
@@ -503,11 +503,18 @@ function getPreviewDisplayName(ex) {
 function getItemDisplayName(item) {
   if (!item) return '';
   const ex = availableExercises.value.find(e => e.id === (item.exercise_id || item.exerciseId));
-  if (ex && ex.is_standard) {
+  if (!ex) return 'Esercizio';
+  if (ex.is_standard) {
     const tr = t(`exercises.${ex.name}`);
     if (tr && tr !== `exercises.${ex.name}`) return tr;
   }
-  return item.name || (ex ? ex.name : 'Esercizio');
+  return ex.name;
+}
+
+function getItemCategory(item) {
+  if (!item) return 'Full Body';
+  const ex = availableExercises.value.find(e => e.id === (item.exercise_id || item.exerciseId));
+  return (ex && ex.category) ? ex.category : 'Full Body';
 }
 
 function getExerciseEquipment(ex) {
@@ -585,8 +592,6 @@ function addGroup() {
         id: 'item-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
         exercise_id: defaultEx.id,
         exerciseId: defaultEx.id,
-        name: defaultEx.name,
-        category: defaultEx.category || 'Full Body',
         type: 'duration',
         target: 40,
         target_value: 40,
@@ -612,8 +617,6 @@ function duplicateGroup(gIdx) {
       id: 'item-' + Date.now() + '-' + iIdx + '-' + Math.random().toString(36).substring(2, 6),
       exercise_id: item.exercise_id || item.exerciseId,
       exerciseId: item.exercise_id || item.exerciseId,
-      name: item.name,
-      category: item.category,
       type: item.type || 'reps',
       target: item.target !== undefined ? item.target : (item.target_value !== undefined ? item.target_value : (item.type === 'reps' ? 15 : 40)),
       target_value: item.target !== undefined ? item.target : (item.target_value !== undefined ? item.target_value : (item.type === 'reps' ? 15 : 40)),
@@ -649,8 +652,6 @@ function addExerciseToGroup(gIdx) {
     id: 'item-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
     exercise_id: defaultEx.id,
     exerciseId: defaultEx.id,
-    name: defaultEx.name,
-    category: defaultEx.category || 'Full Body',
     type: 'duration',
     target: 40,
     target_value: 40,
@@ -676,8 +677,6 @@ function handleExerciseSelected(ex) {
   if (item) {
     item.exercise_id = ex.id;
     item.exerciseId = ex.id;
-    item.name = ex.name;
-    item.category = ex.category;
   }
 }
 
@@ -935,8 +934,6 @@ async function loadPlan(id, isDuplicate = false) {
           id: isDuplicate ? ('item-' + Date.now() + '-' + gIdx + '-' + iIdx + '-' + Math.random().toString(36).substring(2, 6)) : (item.id || ('item-' + Date.now())),
           exercise_id: item.exercise_id || item.exerciseId,
           exerciseId: item.exercise_id || item.exerciseId,
-          name: item.name,
-          category: item.category,
           type: item.type || 'reps',
           target: item.target !== undefined ? item.target : (item.target_value !== undefined ? item.target_value : (item.type === 'reps' ? 15 : 40)),
           target_value: item.target !== undefined ? item.target : (item.target_value !== undefined ? item.target_value : (item.type === 'reps' ? 15 : 40)),
@@ -990,8 +987,6 @@ async function savePlan() {
             id: item.id,
             exercise_id: item.exercise_id || item.exerciseId,
             exerciseId: item.exercise_id || item.exerciseId,
-            name: item.name,
-            category: item.category,
             type: item.type,
             target: parseInt(item.target, 10) || (item.type === 'reps' ? 15 : 40),
             target_value: parseInt(item.target, 10) || (item.type === 'reps' ? 15 : 40),
