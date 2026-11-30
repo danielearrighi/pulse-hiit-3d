@@ -227,6 +227,9 @@
     "step_counter": "Step {{current}} of {{total}}",
     "exit": "Exit",
     "test_beep": "Test Beep",
+    "audio_settings_title": "Beep Audio",
+    "beep_volume": "Volume",
+    "beep_volume_hint": "Adjust the volume of the workout beeps.",
     "pause": "Pause",
     "resume": "Resume",
     "prev": "Previous",
@@ -346,6 +349,9 @@
     "logs_col_started": "Started",
     "logs_col_ended": "Completed",
     "logs_no_data": "No logs recorded.",
+    "logs_pagination_info": "Page {{page}} of {{total}}",
+    "logs_pagination_prev": "Previous",
+    "logs_pagination_next": "Next",
     "event_startplan": "Plan Start",
     "event_endplan": "Plan End"
   }

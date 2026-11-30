@@ -227,6 +227,9 @@
     "step_counter": "Passaggio {{current}} di {{total}}",
     "exit": "Esci",
     "test_beep": "Prova Beep",
+    "audio_settings_title": "Audio Beep",
+    "beep_volume": "Volume",
+    "beep_volume_hint": "Regola il volume dei beep di allenamento.",
     "pause": "Pausa",
     "resume": "Riprendi",
     "prev": "Precedente",
@@ -346,6 +349,9 @@
     "logs_col_started": "Iniziate",
     "logs_col_ended": "Terminate",
     "logs_no_data": "Nessun log registrato.",
+    "logs_pagination_info": "Pagina {{page}} di {{total}}",
+    "logs_pagination_prev": "Precedente",
+    "logs_pagination_next": "Successiva",
     "event_startplan": "Inizio Scheda",
     "event_endplan": "Fine Scheda"
   }

@@ -2,11 +2,40 @@
  * Web Audio Synthesizer with Dynamics Compressor for Mobile-Loud Beeps & Cues
  */
 
+const VOLUME_STORAGE_KEY = 'pulse-hiit-beep-volume';
+
 class AudioService {
   constructor() {
     this.audioCtx = null;
     this.compressor = null;
     this.unlocked = false;
+    this.volume = this.loadVolume();
+  }
+
+  loadVolume() {
+    try {
+      const raw = localStorage.getItem(VOLUME_STORAGE_KEY);
+      if (raw === null) return 1;
+      const v = parseFloat(raw);
+      return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1;
+    } catch (e) {
+      return 1;
+    }
+  }
+
+  setVolume(value) {
+    const v = Math.min(1, Math.max(0, Number(value) || 0));
+    this.volume = v;
+    try {
+      localStorage.setItem(VOLUME_STORAGE_KEY, String(v));
+    } catch (e) {
+      // localStorage may be unavailable (private mode); keep the in-memory value.
+    }
+    return this.volume;
+  }
+
+  getVolume() {
+    return this.volume;
   }
 
   init() {
@@ -46,6 +75,9 @@ class AudioService {
       this.unlock();
       if (!this.audioCtx) return;
 
+      const effectiveVolume = volume * this.volume;
+      if (effectiveVolume <= 0) return;
+
       const now = this.audioCtx.currentTime + delay;
       const osc = this.audioCtx.createOscillator();
       const gain = this.audioCtx.createGain();
@@ -58,8 +90,8 @@ class AudioService {
       const sustainEnd = Math.max(now + attackTime, now + duration - releaseTime);
 
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(volume, now + attackTime);
-      gain.gain.setValueAtTime(volume, sustainEnd);
+      gain.gain.linearRampToValueAtTime(effectiveVolume, now + attackTime);
+      gain.gain.setValueAtTime(effectiveVolume, sustainEnd);
       gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
       osc.connect(gain);

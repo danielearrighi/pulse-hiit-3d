@@ -482,7 +482,7 @@
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="p in logs.plans" :key="p.description">
+                <tr v-for="p in paginatedPlans" :key="p.description">
                   <td style="font-weight: 600;">{{ p.description }}</td>
                   <td>
                     <div style="display: flex; align-items: center; gap: 0.4rem;">
@@ -509,7 +509,7 @@
 
           <!-- Mobile: per-plan cards -->
           <div v-if="logs.plans.length > 0" class="admin-user-cards">
-            <div v-for="p in logs.plans" :key="'m-' + p.description" class="admin-user-card">
+            <div v-for="p in paginatedPlans" :key="'m-' + p.description" class="admin-user-card">
               <div class="admin-user-card__header">
                 <strong style="color: var(--md-sys-color-on-surface);">{{ p.description }}</strong>
                 <span class="md-badge md-badge-primary" style="flex-shrink: 0;">{{ completionRate(p) }}%</span>
@@ -528,6 +528,23 @@
                   <span>{{ p.ended }} {{ t('admin.logs_col_ended', { defaultValue: 'Terminate' }) }}</span>
                 </div>
               </div>
+            </div>
+          </div>
+
+          <!-- Pagination -->
+          <div v-if="plansTotalPages > 1" style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.85rem 1rem; border-top: 1px solid var(--md-sys-color-outline-variant); flex-wrap: wrap;">
+            <span style="font-size: 0.82rem; color: var(--md-sys-color-on-surface-variant);">
+              {{ t('admin.logs_pagination_info', { page: plansPage, total: plansTotalPages, defaultValue: 'Pagina ' + plansPage + ' di ' + plansTotalPages }) }}
+            </span>
+            <div style="display: flex; gap: 0.5rem;">
+              <button type="button" class="md-btn md-btn-tonal" style="height: 36px; padding: 0 0.9rem; font-size: 0.82rem;" :disabled="plansPage <= 1" @click="plansPage--">
+                <span class="material-symbols-rounded" style="font-size: 18px;">chevron_left</span>
+                <span>{{ t('admin.logs_pagination_prev', { defaultValue: 'Precedente' }) }}</span>
+              </button>
+              <button type="button" class="md-btn md-btn-tonal" style="height: 36px; padding: 0 0.9rem; font-size: 0.82rem;" :disabled="plansPage >= plansTotalPages" @click="plansPage++">
+                <span>{{ t('admin.logs_pagination_next', { defaultValue: 'Successiva' }) }}</span>
+                <span class="material-symbols-rounded" style="font-size: 18px;">chevron_right</span>
+              </button>
             </div>
           </div>
         </div>
@@ -552,7 +569,7 @@
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="(row, idx) in logs.recent" :key="idx">
+                <tr v-for="(row, idx) in paginatedRecent" :key="idx">
                   <td class="logs-mono">{{ row.user || '-' }}</td>
                   <td style="font-weight: 600;">{{ row.description || '-' }}</td>
                   <td>
@@ -572,7 +589,7 @@
 
           <!-- Mobile: recent events cards -->
           <div v-if="logs.recent.length > 0" class="admin-user-cards">
-            <div v-for="(row, idx) in logs.recent" :key="'mr-' + idx" class="admin-user-card">
+            <div v-for="(row, idx) in paginatedRecent" :key="'mr-' + idx" class="admin-user-card">
               <div class="admin-user-card__header">
                 <strong style="color: var(--md-sys-color-on-surface); min-width: 0; overflow: hidden; text-overflow: ellipsis;">{{ row.user || '-' }}</strong>
                 <span
@@ -594,6 +611,23 @@
                   <span>{{ formatDateTime(row.created_at) }}</span>
                 </div>
               </div>
+            </div>
+          </div>
+
+          <!-- Pagination -->
+          <div v-if="recentTotalPages > 1" style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.85rem 1rem; border-top: 1px solid var(--md-sys-color-outline-variant); flex-wrap: wrap;">
+            <span style="font-size: 0.82rem; color: var(--md-sys-color-on-surface-variant);">
+              {{ t('admin.logs_pagination_info', { page: recentPage, total: recentTotalPages, defaultValue: 'Pagina ' + recentPage + ' di ' + recentTotalPages }) }}
+            </span>
+            <div style="display: flex; gap: 0.5rem;">
+              <button type="button" class="md-btn md-btn-tonal" style="height: 36px; padding: 0 0.9rem; font-size: 0.82rem;" :disabled="recentPage <= 1" @click="recentPage--">
+                <span class="material-symbols-rounded" style="font-size: 18px;">chevron_left</span>
+                <span>{{ t('admin.logs_pagination_prev', { defaultValue: 'Precedente' }) }}</span>
+              </button>
+              <button type="button" class="md-btn md-btn-tonal" style="height: 36px; padding: 0 0.9rem; font-size: 0.82rem;" :disabled="recentPage >= recentTotalPages" @click="recentPage++">
+                <span>{{ t('admin.logs_pagination_next', { defaultValue: 'Successiva' }) }}</span>
+                <span class="material-symbols-rounded" style="font-size: 18px;">chevron_right</span>
+              </button>
             </div>
           </div>
         </div>
@@ -847,6 +881,24 @@ const logs = ref({
   recent: []
 });
 
+// Logs pagination
+const LOGS_PER_PAGE = 25;
+const plansPage = ref(1);
+const recentPage = ref(1);
+
+const plansTotalPages = computed(() => Math.max(1, Math.ceil((logs.value.plans?.length || 0) / LOGS_PER_PAGE)));
+const recentTotalPages = computed(() => Math.max(1, Math.ceil((logs.value.recent?.length || 0) / LOGS_PER_PAGE)));
+
+const paginatedPlans = computed(() => {
+  const start = (plansPage.value - 1) * LOGS_PER_PAGE;
+  return (logs.value.plans || []).slice(start, start + LOGS_PER_PAGE);
+});
+
+const paginatedRecent = computed(() => {
+  const start = (recentPage.value - 1) * LOGS_PER_PAGE;
+  return (logs.value.recent || []).slice(start, start + LOGS_PER_PAGE);
+});
+
 function formatDate(dateStr) {
   if (!dateStr) return '-';
   try {
@@ -895,6 +947,8 @@ async function fetchLogs() {
       plans: res.plans || [],
       recent: res.recent || []
     };
+    plansPage.value = 1;
+    recentPage.value = 1;
   } catch (err) {
     showSnackbar(err.message || 'Impossibile recuperare i logs');
   }

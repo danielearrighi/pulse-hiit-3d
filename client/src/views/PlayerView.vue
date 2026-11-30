@@ -15,6 +15,16 @@
           type="button"
           class="md-btn md-btn-tonal"
           style="height: 38px; padding: 0 0.75rem;"
+          :title="t('player.audio_settings_title', { defaultValue: 'Audio Beep' })"
+          :aria-label="t('player.audio_settings_title', { defaultValue: 'Audio Beep' })"
+          @click="openAudioSheet"
+        >
+          <span class="material-symbols-rounded" style="font-size: 20px;">{{ volumeIcon }}</span>
+        </button>
+        <button
+          type="button"
+          class="md-btn md-btn-tonal"
+          style="height: 38px; padding: 0 0.75rem;"
           :title="t('player.test_beep', { defaultValue: 'Prova Beep' })"
           :aria-label="t('player.test_beep', { defaultValue: 'Prova Beep' })"
           @click="playTestBeep"
@@ -194,6 +204,56 @@
         <button type="button" class="md-btn md-btn-filled" @click="showNoteModal = false">{{ t('player.notes_dialog_close', { defaultValue: 'Chiudi' }) }}</button>
       </template>
     </ModalDialog>
+
+    <!-- Beep Volume Bottom Sheet -->
+    <Teleport to="body">
+      <Transition name="audio-sheet-fade">
+        <div v-if="showAudioSheet" class="md-sheet-backdrop open active" @click.self="showAudioSheet = false">
+          <div class="md-bottom-sheet" style="max-width: 480px; margin: 0 auto; left: 0; right: 0;">
+            <div class="md-sheet__handle"></div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+              <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--md-sys-color-on-surface); margin: 0;">
+                {{ t('player.audio_settings_title', { defaultValue: 'Audio Beep' }) }}
+              </h3>
+              <button type="button" class="md-btn-icon" :aria-label="t('player.notes_dialog_close', { defaultValue: 'Chiudi' })" @click="showAudioSheet = false">
+                <span class="material-symbols-rounded">close</span>
+              </button>
+            </div>
+
+            <div class="player-volume-row">
+              <span class="material-symbols-rounded player-volume-icon">{{ volumeIcon }}</span>
+              <input
+                v-model.number="beepVolume"
+                class="player-volume-slider"
+                type="range"
+                min="0"
+                max="100"
+                step="5"
+                :aria-label="t('player.beep_volume', { defaultValue: 'Volume' })"
+                @input="handleVolumeInput"
+                @change="playTestBeep"
+              />
+              <span class="player-volume-value">{{ beepVolume }}%</span>
+            </div>
+
+            <p class="player-volume-hint">
+              {{ t('player.beep_volume_hint', { defaultValue: 'Regola il volume dei beep di allenamento.' }) }}
+            </p>
+
+            <button
+              type="button"
+              class="md-btn md-btn-tonal"
+              style="width: 100%; height: 46px; margin-top: 1rem;"
+              @click="playTestBeep"
+            >
+              <span class="material-symbols-rounded">notifications</span>
+              <span>{{ t('player.test_beep', { defaultValue: 'Prova Beep' }) }}</span>
+            </button>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
@@ -234,6 +294,14 @@ let timerInterval = null;
 
 const isWorkoutCompleted = ref(false);
 const showNoteModal = ref(false);
+
+const showAudioSheet = ref(false);
+const beepVolume = ref(Math.round(audio.getVolume() * 100));
+const volumeIcon = computed(() => {
+  if (beepVolume.value <= 0) return 'volume_off';
+  if (beepVolume.value < 50) return 'volume_down';
+  return 'volume_up';
+});
 
 const hasPingedWakeup = ref(false);
 const isStatsSaved = ref(false);
@@ -509,6 +577,16 @@ function playTestBeep() {
   audio.playCountdownBeep();
 }
 
+function openAudioSheet() {
+  audio.unlock();
+  beepVolume.value = Math.round(audio.getVolume() * 100);
+  showAudioSheet.value = true;
+}
+
+function handleVolumeInput() {
+  audio.setVolume(beepVolume.value / 100);
+}
+
 function togglePause() {
   isPaused.value = !isPaused.value;
   if (mannequin) {
@@ -686,5 +764,65 @@ onUnmounted(() => {
 
 .workout-finished-overlay.active {
   display: flex !important;
+}
+
+/* Beep volume bottom sheet */
+.audio-sheet-fade-enter-active,
+.audio-sheet-fade-leave-active {
+  transition: opacity 0.25s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.audio-sheet-fade-enter-active .md-bottom-sheet,
+.audio-sheet-fade-leave-active .md-bottom-sheet {
+  transition: transform 0.25s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.audio-sheet-fade-enter-from,
+.audio-sheet-fade-leave-to {
+  opacity: 0;
+}
+
+.audio-sheet-fade-enter-from .md-bottom-sheet,
+.audio-sheet-fade-leave-to .md-bottom-sheet {
+  transform: translateY(100%);
+}
+
+.player-volume-row {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.5rem 0;
+}
+
+.player-volume-icon {
+  font-size: 26px;
+  color: var(--md-sys-color-primary);
+  flex-shrink: 0;
+}
+
+.player-volume-slider {
+  flex: 1;
+  height: 6px;
+  border-radius: var(--md-shape-full);
+  background-color: var(--md-sys-color-surface-container-highest);
+  accent-color: var(--md-sys-color-primary);
+  outline: none;
+  cursor: pointer;
+}
+
+.player-volume-value {
+  min-width: 3.2rem;
+  text-align: right;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--md-sys-color-on-surface);
+  font-variant-numeric: tabular-nums;
+}
+
+.player-volume-hint {
+  margin: 0.35rem 0 0;
+  font-size: 0.8rem;
+  text-align: center;
+  color: var(--md-sys-color-on-surface-variant);
 }
 </style>
