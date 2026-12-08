@@ -249,6 +249,15 @@
     "workout_completed": "Allenamento Completato!",
     "great_job": "Ottimo lavoro! Hai completato la scheda HIIT.",
     "stats_saved": "Allenamento registrato! (+{{minutes}} min)",
+    "workout_duration": "Durata allenamento",
+    "minutes_short": "min",
+    "edit_duration": "Modifica Durata",
+    "save_workout": "Salva Allenamento",
+    "workout_saved": "Allenamento Salvato",
+    "reset_duration": "Ripristina",
+    "decrease_duration": "Diminuisci di 1 minuto",
+    "increase_duration": "Aumenta di 1 minuto",
+    "duration_hint": "Regola la durata totale dell'allenamento prima di salvarlo.",
     "finish_at": "Finisce alle {{time}}"
   },
   "categories": {

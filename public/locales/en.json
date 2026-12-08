@@ -249,6 +249,15 @@
     "workout_completed": "Workout Completed!",
     "great_job": "Great job! You finished the HIIT routine.",
     "stats_saved": "Workout recorded! (+{{minutes}} min)",
+    "workout_duration": "Workout duration",
+    "minutes_short": "min",
+    "edit_duration": "Edit Duration",
+    "save_workout": "Save Workout",
+    "workout_saved": "Workout Saved",
+    "reset_duration": "Reset",
+    "decrease_duration": "Decrease by 1 minute",
+    "increase_duration": "Increase by 1 minute",
+    "duration_hint": "Adjust the total workout duration before saving it.",
     "finish_at": "Ends at {{time}}"
   },
   "categories": {

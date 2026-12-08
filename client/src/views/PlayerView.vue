@@ -171,11 +171,38 @@
       <p style="font-size: 1.1rem; color: var(--md-sys-color-on-surface-variant); max-width: 480px; margin-bottom: 1.5rem;">
         {{ t('player.great_job', { defaultValue: 'Ottimo lavoro! Hai completato la scheda HIIT.' }) }}
       </p>
-      <div v-if="statsSaveMessage" style="font-size: 0.95rem; color: #81c784; font-weight: 700; margin-bottom: 1.75rem; display: flex; align-items: center; justify-content: center; gap: 6px;">
-        <span class="material-symbols-rounded" style="font-size: 18px;">check_circle</span>
-        <span>{{ statsSaveMessage }}</span>
+      <div v-if="currentUser" class="workout-summary-actions">
+        <div class="workout-duration-display">
+          <span class="material-symbols-rounded">timer</span>
+          <div>
+            <div class="workout-duration-label">{{ t('player.workout_duration', { defaultValue: 'Durata allenamento' }) }}</div>
+            <div class="workout-duration-value">{{ workoutMinutes }} {{ t('player.minutes_short', { defaultValue: 'min' }) }}</div>
+          </div>
+        </div>
+
+        <button type="button" class="md-btn md-btn-tonal" style="height: 48px;" @click="openDurationModal">
+          <span class="material-symbols-rounded">schedule</span>
+          <span>{{ t('player.edit_duration', { defaultValue: 'Modifica Durata' }) }}</span>
+        </button>
+
+        <button
+          type="button"
+          class="md-btn md-btn-filled"
+          style="height: 48px;"
+          :disabled="isStatsSaved || isSavingStats"
+          @click="saveWorkoutStats"
+        >
+          <span class="material-symbols-rounded">{{ isStatsSaved ? 'check_circle' : 'save' }}</span>
+          <span>{{ isStatsSaved ? t('player.workout_saved', { defaultValue: 'Allenamento Salvato' }) : t('player.save_workout', { defaultValue: 'Salva Allenamento' }) }}</span>
+        </button>
+
+        <div v-if="statsSaveMessage" class="workout-saved-message">
+          <span class="material-symbols-rounded" style="font-size: 18px;">check_circle</span>
+          <span>{{ statsSaveMessage }}</span>
+        </div>
       </div>
-      <router-link to="/" class="md-btn md-btn-filled" style="height: 52px; padding: 0 2rem; font-size: 1rem; text-decoration: none;">
+
+      <router-link to="/" class="workout-back-link">
         <span class="material-symbols-rounded">home</span>
         <span>Torna alla Dashboard</span>
       </router-link>
@@ -202,6 +229,43 @@
       </div>
       <template #actions>
         <button type="button" class="md-btn md-btn-filled" @click="showNoteModal = false">{{ t('player.notes_dialog_close', { defaultValue: 'Chiudi' }) }}</button>
+      </template>
+    </ModalDialog>
+
+    <!-- Workout Duration Modal Dialog -->
+    <ModalDialog v-model="showDurationModal" :title="t('player.edit_duration', { defaultValue: 'Modifica Durata' })">
+      <div class="workout-duration-editor">
+        <p class="workout-duration-editor-hint">
+          {{ t('player.duration_hint', { defaultValue: 'Regola la durata totale dell\'allenamento prima di salvarlo.' }) }}
+        </p>
+        <div class="workout-duration-stepper">
+          <button type="button" class="md-btn md-btn-tonal workout-duration-step-btn" :aria-label="t('player.decrease_duration', { defaultValue: 'Diminuisci di 1 minuto' })" @click="adjustDuration(-1)">
+            <span class="material-symbols-rounded">remove</span>
+          </button>
+          <div class="workout-duration-input-wrap">
+            <input
+              v-model.number="workoutMinutes"
+              type="number"
+              min="1"
+              max="600"
+              class="workout-duration-input"
+              :aria-label="t('player.workout_duration', { defaultValue: 'Durata allenamento' })"
+              @change="normalizeDuration"
+            />
+            <span class="workout-duration-input-unit">{{ t('player.minutes_short', { defaultValue: 'min' }) }}</span>
+          </div>
+          <button type="button" class="md-btn md-btn-tonal workout-duration-step-btn" :aria-label="t('player.increase_duration', { defaultValue: 'Aumenta di 1 minuto' })" @click="adjustDuration(1)">
+            <span class="material-symbols-rounded">add</span>
+          </button>
+        </div>
+        <div class="workout-duration-quick">
+          <button type="button" class="md-btn md-btn-outlined" @click="adjustDuration(-5)">-5 min</button>
+          <button type="button" class="md-btn md-btn-outlined" @click="adjustDuration(5)">+5 min</button>
+          <button type="button" class="md-btn md-btn-text" @click="resetDuration">{{ t('player.reset_duration', { defaultValue: 'Ripristina' }) }}</button>
+        </div>
+      </div>
+      <template #actions>
+        <button type="button" class="md-btn md-btn-filled" @click="showDurationModal = false">{{ t('player.notes_dialog_close', { defaultValue: 'Chiudi' }) }}</button>
       </template>
     </ModalDialog>
 
@@ -291,6 +355,7 @@ const isPaused = ref(false);
 const secondsRemaining = ref(0);
 const totalStepDuration = ref(0);
 let timerInterval = null;
+let saveRedirectTimeout = null;
 
 const isWorkoutCompleted = ref(false);
 const showNoteModal = ref(false);
@@ -305,7 +370,11 @@ const volumeIcon = computed(() => {
 
 const hasPingedWakeup = ref(false);
 const isStatsSaved = ref(false);
+const isSavingStats = ref(false);
 const statsSaveMessage = ref('');
+const showDurationModal = ref(false);
+const workoutMinutes = ref(0);
+const defaultWorkoutMinutes = ref(0);
 const hasLoggedStart = ref(false);
 const hasLoggedEnd = ref(false);
 const currentPlanName = ref('');
@@ -636,25 +705,64 @@ function finishWorkout() {
     api.recordPlanEvent('ENDPLAN', plan.value.name);
   }
 
-  // Save workout statistics for logged-in user (+1 workout, +N minutes)
-  if (currentUser.value && !isStatsSaved.value) {
-    isStatsSaved.value = true;
+  // Prepare the default workout duration. Statistics are saved manually by the
+  // user via the "Salva Allenamento" button, which also allows editing the duration.
+  if (currentUser.value) {
     let totalPlannedSec = 0;
     queue.value.forEach(s => {
       totalPlannedSec += (s.isRest || s.type === 'duration') ? (s.target || 0) : ((s.target || 15) * 2);
     });
     const minutes = Math.max(1, Math.round(totalPlannedSec / 60));
+    defaultWorkoutMinutes.value = minutes;
+    workoutMinutes.value = minutes;
+  }
+}
 
-    api.recordWorkoutCompletion(minutes).then(res => {
-      if (res && res.success) {
-        statsSaveMessage.value = t('player.stats_saved', {
-          minutes,
-          defaultValue: `Allenamento registrato! (+${minutes} min)`
-        });
-      }
-    }).catch(err => {
-      console.warn('[Player] Error recording workout completion:', err);
-    });
+function openDurationModal() {
+  statsSaveMessage.value = '';
+  showDurationModal.value = true;
+}
+
+function normalizeDuration() {
+  const parsed = Math.round(Number(workoutMinutes.value));
+  workoutMinutes.value = Number.isFinite(parsed) && parsed > 0
+    ? Math.min(600, parsed)
+    : defaultWorkoutMinutes.value;
+}
+
+function adjustDuration(delta) {
+  const base = Number(workoutMinutes.value) || defaultWorkoutMinutes.value || 1;
+  workoutMinutes.value = Math.min(600, Math.max(1, Math.round(base) + delta));
+}
+
+function resetDuration() {
+  workoutMinutes.value = defaultWorkoutMinutes.value;
+}
+
+async function saveWorkoutStats() {
+  if (!currentUser.value || isStatsSaved.value || isSavingStats.value) return;
+  normalizeDuration();
+  const minutes = workoutMinutes.value;
+  isSavingStats.value = true;
+  try {
+    const res = await api.recordWorkoutCompletion(minutes);
+    if (res && res.success) {
+      isStatsSaved.value = true;
+      showDurationModal.value = false;
+      statsSaveMessage.value = t('player.stats_saved', {
+        minutes,
+        defaultValue: `Allenamento registrato! (+${minutes} min)`
+      });
+      // Give the user a moment to see the confirmation, then go back home.
+      saveRedirectTimeout = setTimeout(() => {
+        saveRedirectTimeout = null;
+        router.push('/');
+      }, 3000);
+    }
+  } catch (err) {
+    console.warn('[Player] Error recording workout completion:', err);
+  } finally {
+    isSavingStats.value = false;
   }
 }
 
@@ -748,6 +856,10 @@ onUnmounted(() => {
     clearInterval(timerInterval);
     timerInterval = null;
   }
+  if (saveRedirectTimeout) {
+    clearTimeout(saveRedirectTimeout);
+    saveRedirectTimeout = null;
+  }
   if (mannequin) {
     mannequin.stop();
     mannequin.destroy();
@@ -824,5 +936,133 @@ onUnmounted(() => {
   font-size: 0.8rem;
   text-align: center;
   color: var(--md-sys-color-on-surface-variant);
+}
+
+/* Workout summary actions */
+.workout-finished-overlay {
+  overflow-y: auto;
+}
+
+.workout-summary-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 420px;
+  margin-bottom: 1.75rem;
+}
+
+.workout-duration-display {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  color: var(--md-sys-color-on-surface);
+}
+
+.workout-duration-display > .material-symbols-rounded {
+  font-size: 28px;
+  color: var(--md-sys-color-primary);
+}
+
+.workout-duration-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-weight: 700;
+  color: var(--md-sys-color-on-surface-variant);
+  text-align: left;
+}
+
+.workout-duration-value {
+  font-size: 1.4rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+
+.workout-saved-message {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 0.95rem;
+  color: #81c784;
+  font-weight: 700;
+}
+
+.workout-duration-editor-hint {
+  margin: 0 0 1.25rem;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: var(--md-sys-color-on-surface-variant);
+  text-align: center;
+}
+
+.workout-duration-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.85rem;
+}
+
+.workout-duration-step-btn {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.workout-duration-input-wrap {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.35rem;
+  flex: 1;
+}
+
+.workout-duration-input {
+  width: 100px;
+  text-align: center;
+  font-size: 1.75rem;
+  font-weight: 800;
+  padding: 0.5rem 0.25rem;
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: var(--md-shape-medium);
+  background-color: var(--md-sys-color-surface-container-lowest);
+  color: var(--md-sys-color-on-surface);
+  font-variant-numeric: tabular-nums;
+}
+
+.workout-duration-input-unit {
+  font-weight: 700;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.workout-duration-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+  margin-top: 1rem;
+}
+
+.workout-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--md-sys-color-primary);
+  font-size: 1rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.workout-back-link:hover {
+  text-decoration: underline;
+}
+
+.workout-back-link .material-symbols-rounded {
+  font-size: 20px;
 }
 </style>
